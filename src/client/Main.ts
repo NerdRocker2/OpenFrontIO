@@ -82,6 +82,7 @@ import {
   reportMultiplayerRefusal,
   shouldBlockJoin,
 } from "./GameModeSelector";
+import { installGameNavigationGuard } from "./GameNavigationGuard";
 import { gamePortal } from "./GamePortal";
 import { GameStartingModal } from "./GameStartingModal";
 import type { HelpModal } from "./HelpModal";
@@ -280,6 +281,7 @@ function setInGameSignal(inGame: boolean): void {
 
 class Client {
   private lobbyHandle: JoinLobbyResult | null = null;
+  private pageExitConfirmed = false;
   /** The game the replay viewer is showing, once it has replaced the menu. */
   private replayViewerID: string | null = null;
   private eventBus: EventBus = new EventBus();
@@ -570,25 +572,28 @@ class Client {
       "game-mode-selector",
     ) as GameModeSelector;
 
-    window.addEventListener("beforeunload", async () => {
-      console.log("Browser is closing");
-      if (this.replayViewerID !== null) {
-        // Leaving the replay viewer always navigates, so the same applies:
-        // nothing else clears the in-game signal it set.
-        setInGameSignal(false);
-      }
-      if (this.lobbyHandle !== null) {
-        // Leaving a game by navigating away (the popstate path's
-        // `window.location.href = "/"`, or a desktop renderer reload) tears the
-        // page down without ever running handleLeaveLobby, so nothing else
-        // clears the in-game signal. The body class dies with the document, but
-        // the shell's updater lives in the main process and would stay paused
-        // forever -- no downloads, no polling -- for the rest of the session.
-        setInGameSignal(false);
-        this.lobbyHandle.stop(true);
-        await gamePortal.gameplayStop();
-      }
-    });
+    installGameNavigationGuard(
+      () => !this.pageExitConfirmed && this.gameUnderway(),
+      async () => {
+        console.log("Browser is closing");
+        if (this.replayViewerID !== null) {
+          // Leaving the replay viewer always navigates, so the same applies:
+          // nothing else clears the in-game signal it set.
+          setInGameSignal(false);
+        }
+        if (this.lobbyHandle !== null) {
+          // Leaving a game by navigating away (the popstate path's
+          // `window.location.href = "/"`, or a desktop renderer reload) tears the
+          // page down without ever running handleLeaveLobby, so nothing else
+          // clears the in-game signal. The body class dies with the document, but
+          // the shell's updater lives in the main process and would stay paused
+          // forever -- no downloads, no polling -- for the rest of the session.
+          setInGameSignal(false);
+          this.lobbyHandle.stop(true);
+          await gamePortal.gameplayStop();
+        }
+      },
+    );
 
     // The server's lobby view is the only source for a lobby's real map, size
     // and roster, and the only place the client learns that a play/spectate
@@ -1152,6 +1157,9 @@ class Client {
 
     const leaveGame = () => {
       void gamePortal.gameplayStop().then(() => {
+        // The back-button path has already confirmed leaving (and may have
+        // stopped the runner), so do not offer a second chance to cancel.
+        this.pageExitConfirmed = true;
         // redirect to the home page
         window.location.href = homeHref();
       });
@@ -2080,6 +2088,7 @@ class Client {
       // on it. On the replay host, fall back to the in-place leave.
       if (!isReplayShellHost(window.location.hostname)) {
         this.resetPresenceToMenu();
+        this.pageExitConfirmed = true;
         window.location.href = currentPagePath(ClientEnv.gamePath(gameId));
         return;
       }
