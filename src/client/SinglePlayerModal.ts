@@ -128,7 +128,7 @@ const TUTORIAL_DISABLED_UNITS: UnitType[] = [
 
 const DEFAULT_OPTIONS = {
   selectedMap: GameMapType.World,
-  selectedDifficulty: Difficulty.Easy,
+  selectedDifficulty: Difficulty.Hard,
   bots: 400,
   infiniteGold: false,
   infiniteTroops: false,
