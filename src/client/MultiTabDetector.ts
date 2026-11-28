@@ -9,11 +9,11 @@ export class MultiTabDetector {
   private punishmentCount = 0;
   private startPenaltyCallback: (duration: number) => void = () => {};
   private readonly storageListener = this.onStorageEvent.bind(this);
-  private readonly pageHideListener = this.onPageHide.bind(this);
+  private readonly beforeUnloadListener = this.onBeforeUnload.bind(this);
 
   constructor() {
     window.addEventListener("storage", this.storageListener);
-    window.addEventListener("pagehide", this.pageHideListener);
+    window.addEventListener("beforeunload", this.beforeUnloadListener);
   }
 
   public startMonitoring(startPenalty: (duration: number) => void): void {
@@ -36,7 +36,7 @@ export class MultiTabDetector {
       localStorage.removeItem(this.lockKey);
     }
     window.removeEventListener("storage", this.storageListener);
-    window.removeEventListener("pagehide", this.pageHideListener);
+    window.removeEventListener("beforeunload", this.beforeUnloadListener);
   }
 
   private heartbeat(): void {
@@ -73,7 +73,7 @@ export class MultiTabDetector {
     }
   }
 
-  private onPageHide(): void {
+  private onBeforeUnload(): void {
     const lock = this.readLock();
     if (lock?.owner === this.tabId) {
       localStorage.removeItem(this.lockKey);
