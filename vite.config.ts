@@ -514,7 +514,6 @@ export default defineConfig(({ mode }) => {
         ignored: ["**/uploads/**"],
       },
       allowedHosts: [
-        "jeffsslopoke.chickenkiller.com",
         "openfront.jefflawlor.com",
       ],
       // Automatically open the browser when the server starts
